@@ -79,7 +79,7 @@ namespace PhotoModeMod
     {
         public const string PluginGuid = "local.fih.photomode";
         public const string PluginName = "Photo Mode";
-        public const string PluginVersion = "1.6.0";
+        public const string PluginVersion = "1.1.0";
 
         internal static ManualLogSource Logger;
         private PhotoModeBehaviour behaviour;
