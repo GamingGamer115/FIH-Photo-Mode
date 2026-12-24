@@ -82,6 +82,7 @@ namespace PhotoModeMod
         public const string PluginVersion = "1.6.0";
 
         internal static ManualLogSource Logger;
+        private PhotoModeBehaviour behaviour;
 
         internal static ConfigEntry<KeyCode> KeyScreenshot, KeyHud, KeyFreeze, KeyPostFx, KeyCleanCapture, KeyMenu;
         internal static ConfigEntry<KeyCode> KeyFreeCam, KeyFovUp, KeyFovDown, KeyFovReset, KeyGrid;
@@ -144,7 +145,7 @@ namespace PhotoModeMod
             try
             {
                 ClassInjector.RegisterTypeInIl2Cpp<PhotoModeBehaviour>();
-                AddComponent<PhotoModeBehaviour>();
+                behaviour = AddComponent<PhotoModeBehaviour>();
             }
             catch (Exception e)
             {
@@ -153,6 +154,19 @@ namespace PhotoModeMod
             }
 
             Logger.LogInfo($"{PluginName} {PluginVersion} loaded. Screenshots go to {PhotoState.ScreenshotDir}");
+        }
+
+        public override bool Unload()
+        {
+            if (behaviour != null)
+            {
+                behaviour.enabled = false;
+                behaviour.StopAllCoroutines();
+                UnityEngine.Object.Destroy(behaviour);
+                behaviour = null;
+            }
+            PhotoState.RestoreForUnload();
+            return true;
         }
     }
 
@@ -1160,6 +1174,7 @@ namespace PhotoModeMod
         private static CameraManager camMgr;
         private static float lastMgrSearch = -100f;
         private static bool cleanCaptureCached;
+        private static bool? originalCleanCapture;
 
         // Never search the scene on every call: keep a reference and only re-search rarely.
         private static CameraManager GetCameraManager(bool force)
@@ -1188,6 +1203,7 @@ namespace PhotoModeMod
                     return;
                 }
 
+                originalCleanCapture ??= cam.CleanCaptureActive;
                 bool on = !cam.CleanCaptureActive;
                 cam.SetCleanCaptureActive(on);
                 cam.SetCleanCaptureOrbitZoomEnabled(on);
@@ -1448,6 +1464,21 @@ namespace PhotoModeMod
             }
         }
 
+        internal static void RestoreForUnload()
+        {
+            if (FreeCam) ExitFreeCam("Free camera off.");
+            if (Frozen) Unfreeze();
+            if (HudHidden) ShowHud();
+            if (PostFxOff) TogglePostFx();
+            if (FovActive) ResetFov();
+            if (originalCleanCapture is bool original && camMgr != null)
+            {
+                camMgr.SetCleanCaptureActive(original);
+                camMgr.SetCleanCaptureOrbitZoomEnabled(original);
+            }
+            originalCleanCapture = null;
+        }
+
         private static void ResetForNewScene()
         {
             Plugin.Logger.LogInfo("Scene changed: resetting photo mode state.");
@@ -1469,6 +1500,7 @@ namespace PhotoModeMod
 
             camMgr = null;
             cleanCaptureCached = false;
+            originalCleanCapture = null;
 
             Toast("Scene changed: photo mode effects were reset.");
         }
